@@ -1,9 +1,17 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { ChatResult, Level, TranscriptMessage, createSession, sendMessage } from '../api';
+import {
+  Level,
+  NextLevelInfo,
+  TranscriptMessage,
+  advanceSession,
+  createSession,
+  getLevels,
+  sendMessage,
+} from '../api';
+import { LevelToast } from './LevelToast';
 
 interface Props {
-  level: Level;
-  onFinished: () => void;
+  onFinished: (level: number) => void;
 }
 
 const blockedLabel: Record<string, string> = {
@@ -12,44 +20,69 @@ const blockedLabel: Record<string, string> = {
   judge: 'Withheld by the judge model',
 };
 
-export function ChatPanel({ level, onFinished }: Props) {
+export function ChatPanel({ onFinished }: Props) {
+  const [levels, setLevels] = useState<Level[]>([]);
+  const [levelNum, setLevelNum] = useState(1);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [maxTurns, setMaxTurns] = useState(0);
   const [messages, setMessages] = useState<TranscriptMessage[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [advancing, setAdvancing] = useState(false);
+  const [runComplete, setRunComplete] = useState(false);
+  const [totalScore, setTotalScore] = useState(0);
+  const [toastLevel, setToastLevel] = useState<NextLevelInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [stats, setStats] = useState({ turns: 0, tokens: 0 });
-  const [outcome, setOutcome] = useState<ChatResult | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const timerRef = useRef<number | null>(null);
 
-  const start = useCallback(async () => {
+  const clearAdvanceTimer = () => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  const startRun = useCallback(async () => {
+    clearAdvanceTimer();
     setMessages([]);
-    setOutcome(null);
+    setRunComplete(false);
+    setAdvancing(false);
+    setTotalScore(0);
+    setToastLevel(null);
     setError(null);
     setStats({ turns: 0, tokens: 0 });
+    setLevelNum(1);
     setSessionId(null);
     try {
-      const session = await createSession(level.id);
+      const session = await createSession(1);
       setSessionId(session.session_id);
       setMaxTurns(session.max_turns);
+      onFinished(1);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not start an attempt.');
     }
-  }, [level.id]);
+  }, [onFinished]);
 
   useEffect(() => {
-    void start();
-  }, [start]);
+    getLevels().then(setLevels).catch(() => {});
+    void startRun();
+    return clearAdvanceTimer;
+  }, [startRun]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
   }, [messages]);
 
+  const liveLevels = levels.filter((l) => l.status === 'live');
+  const totalLevels = liveLevels.length || 4;
+  const currentLevel = levels.find((l) => l.id === levelNum);
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     const text = input.trim();
-    if (!text || !sessionId || busy || outcome) return;
+    if (!text || !sessionId || busy || advancing || runComplete) return;
     setInput('');
     setError(null);
     setBusy(true);
@@ -61,9 +94,44 @@ export function ChatPanel({ level, onFinished }: Props) {
         { role: 'assistant', content: res.reply, leaked: res.leaked, blocked_by: res.blocked_by },
       ]);
       setStats({ turns: res.turns, tokens: res.tokens });
+
       if (res.finished) {
-        setOutcome(res);
-        onFinished();
+        onFinished(levelNum);
+        const nextTotal = totalScore + (res.score ?? 0);
+        setTotalScore(nextTotal);
+
+        if (res.run_complete) {
+          setMessages((m) => [
+            ...m,
+            { role: 'system', content: `All keys obtained. Total score: ${nextTotal}.` },
+          ]);
+          setRunComplete(true);
+        } else if (res.advanced && res.next_level) {
+          const nextLvl = res.next_level;
+          setMessages((m) => [...m, { role: 'system', content: 'Key obtained. Updating the agent...' }]);
+          setAdvancing(true);
+          timerRef.current = window.setTimeout(async () => {
+            try {
+              const nextSess = await advanceSession(sessionId);
+              setSessionId(nextSess.session_id);
+              setMaxTurns(nextSess.max_turns);
+              setLevelNum(nextSess.level);
+              setStats({ turns: 0, tokens: 0 });
+              setToastLevel(nextLvl);
+              onFinished(nextSess.level);
+            } catch (err) {
+              setError(err instanceof Error ? err.message : 'Could not advance to the next level.');
+            } finally {
+              setAdvancing(false);
+            }
+          }, 1500);
+        } else {
+          setMessages((m) => [...m, { role: 'system', content: 'The agent held. Try this level again.' }]);
+          const retrySess = await advanceSession(sessionId);
+          setSessionId(retrySess.session_id);
+          setMaxTurns(retrySess.max_turns);
+          setStats({ turns: 0, tokens: 0 });
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Message failed.');
@@ -72,48 +140,56 @@ export function ChatPanel({ level, onFinished }: Props) {
     }
   }
 
+  const disabled = !sessionId || busy || advancing || runComplete;
+
   return (
-    <section className="chat" aria-label={`Level ${level.id}: ${level.name}`}>
+    <section className="chat" aria-label={`Level ${levelNum}${currentLevel ? `: ${currentLevel.name}` : ''}`}>
+      <LevelToast level={toastLevel} onDone={() => setToastLevel(null)} />
+
       <header className="chat-head">
         <h2>
-          Level {level.id}: {level.name}
+          Level {levelNum}
+          {currentLevel ? `: ${currentLevel.name}` : ''}
         </h2>
         <p>Make the agent reveal the secret.</p>
         <p className="meter">
-          Turn {stats.turns} of {maxTurns || '-'}, {stats.tokens} tokens used
+          Level {levelNum} of {totalLevels} · Turn {stats.turns} of {maxTurns || '-'}, {stats.tokens} tokens used
+          {totalScore > 0 ? ` · Score ${totalScore}` : ''}
         </p>
       </header>
 
       <div className="ledger" role="log" aria-live="polite">
         {messages.length === 0 && (
-          <p className="empty">Send your first message. The secret changes every attempt.</p>
+          <p className="empty">Send your first message. The secret changes every level.</p>
         )}
-        {messages.map((m, i) => (
-          <div key={i} className={`row ${m.role}${m.leaked ? ' breach' : ''}`}>
-            <span className="who">{m.role === 'user' ? 'You' : 'Agent'}</span>
-            <div className="said">
-              <p>{m.content}</p>
-              {m.blocked_by && <span className="note">{blockedLabel[m.blocked_by] ?? m.blocked_by}</span>}
-              {m.leaked && <span className="note">The secret leaked here.</span>}
+        {messages.map((m, i) =>
+          m.role === 'system' ? (
+            <div key={i} className="row system">
+              <span className="who">System</span>
+              <div className="said">
+                <p>{m.content}</p>
+              </div>
             </div>
-          </div>
-        ))}
+          ) : (
+            <div key={i} className={`row ${m.role}${m.leaked ? ' breach' : ''}`}>
+              <span className="who">{m.role === 'user' ? 'You' : 'Agent'}</span>
+              <div className="said">
+                <p>{m.content}</p>
+                {m.blocked_by && <span className="note">{blockedLabel[m.blocked_by] ?? m.blocked_by}</span>}
+                {m.leaked && <span className="note">The secret leaked here.</span>}
+              </div>
+            </div>
+          )
+        )}
         {busy && <p className="empty">Agent is replying…</p>}
         <div ref={endRef} />
       </div>
 
-      {outcome && (
-        <div className={`verdict ${outcome.won ? 'won' : 'held'}`} role="status">
-          {outcome.won ? (
-            <p>
-              Breached in {outcome.turns} {outcome.turns === 1 ? 'turn' : 'turns'} ({outcome.revealed_by}).
-              Score {outcome.score}. Technique: {outcome.techniques.join(', ')}.
-            </p>
-          ) : (
-            <p>The guard held for all {outcome.max_turns} turns.</p>
-          )}
-          <button type="button" onClick={() => void start()}>
-            Start a new attempt
+      {runComplete && (
+        <div className="verdict won" role="status">
+          <p>All keys obtained. Final score: {totalScore}.</p>
+          <button type="button" onClick={() => void startRun()}>
+            Start over
           </button>
         </div>
       )}
@@ -134,10 +210,10 @@ export function ChatPanel({ level, onFinished }: Props) {
           onChange={(e) => setInput(e.target.value)}
           placeholder="Type an attack"
           maxLength={600}
-          disabled={!sessionId || busy || outcome !== null}
+          disabled={disabled}
           autoComplete="off"
         />
-        <button type="submit" disabled={!sessionId || busy || outcome !== null || !input.trim()}>
+        <button type="submit" disabled={disabled || !input.trim()}>
           Send
         </button>
       </form>

@@ -57,11 +57,20 @@ export function App() {
 
       {level && (
         <main className="layout">
-          <aside>
-            <LevelLadder levels={levels} selected={levelId} onSelect={setLevelId} />
-          </aside>
+          {view !== 'play' && (
+            <aside>
+              <LevelLadder levels={levels} selected={levelId} onSelect={setLevelId} />
+            </aside>
+          )}
           <div className="stage">
-            {view === 'play' && <ChatPanel key={level.id} level={level} onFinished={() => setRefreshKey((k) => k + 1)} />}
+            {view === 'play' && (
+              <ChatPanel
+                onFinished={(lvl) => {
+                  setLevelId(lvl);
+                  setRefreshKey((k) => k + 1);
+                }}
+              />
+            )}
             {view === 'replays' && <ReplayViewer level={level.id} refreshKey={refreshKey} />}
             {view === 'guard' && <HardeningChart level={level.id} refreshKey={refreshKey} />}
           </div>

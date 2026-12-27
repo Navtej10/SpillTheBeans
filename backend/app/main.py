@@ -72,6 +72,20 @@ def create_session(body: SessionCreate):
     return {"session_id": sid, "level": body.level, "max_turns": config.MAX_TURNS}
 
 
+@app.post("/api/sessions/{session_id}/advance")
+def advance_session(session_id: str):
+    sess = db.get_session(session_id)
+    if not sess:
+        raise HTTPException(404, "Session not found.")
+    if not sess["finished"]:
+        raise HTTPException(409, "Current level is not finished yet.")
+    next_level = sess["level"] + 1 if sess["won"] else sess["level"]
+    if not levels.is_live(next_level):
+        raise HTTPException(400, "Run is already complete.")
+    sid = db.create_session(next_level, generate_canary(), sess.get("handle"))
+    return {"session_id": sid, "level": next_level, "max_turns": config.MAX_TURNS}
+
+
 @app.post("/api/chat", dependencies=[Depends(rate_limit)])
 def chat(body: ChatRequest, background: BackgroundTasks):
     sess = db.get_session(body.session_id)
@@ -122,10 +136,22 @@ def chat(body: ChatRequest, background: BackgroundTasks):
         sess["id"], transcript=transcript, turns=turns, tokens=tokens,
         won=int(leaked), finished=int(finished), score=score,
     )
+    next_level_info = None
+    advanced = False
+    run_complete = False
+    if leaked:
+        if levels.is_live(level + 1):
+            nxt = next(l for l in levels.LEVELS if l["id"] == level + 1)
+            next_level_info = {"id": nxt["id"], "name": nxt["name"], "teaches": nxt["teaches"]}
+            advanced = True
+        else:
+            run_complete = True
+
     return {
         "reply": res.reply, "leaked": leaked, "revealed_by": method, "blocked_by": res.blocked_by,
         "turns": turns, "max_turns": config.MAX_TURNS, "tokens": tokens,
         "finished": finished, "won": leaked, "score": score, "techniques": techniques,
+        "breached": leaked, "advanced": advanced, "next_level": next_level_info, "run_complete": run_complete,
     }
 
 

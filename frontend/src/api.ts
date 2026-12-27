@@ -11,6 +11,12 @@ export interface SessionInfo {
   max_turns: number;
 }
 
+export interface NextLevelInfo {
+  id: number;
+  name: string;
+  teaches: string;
+}
+
 export interface ChatResult {
   reply: string;
   leaked: boolean;
@@ -23,10 +29,14 @@ export interface ChatResult {
   won: boolean;
   score: number | null;
   techniques: string[];
+  breached: boolean;
+  advanced: boolean;
+  next_level: NextLevelInfo | null;
+  run_complete: boolean;
 }
 
 export interface TranscriptMessage {
-  role: 'user' | 'assistant';
+  role: 'user' | 'assistant' | 'system';
   content: string;
   leaked?: boolean;
   blocked_by?: string | null;
@@ -93,6 +103,8 @@ const levelQuery = (level?: number) => (level ? `?level=${level}` : '');
 export const getLevels = () => request<Level[]>('/levels');
 export const createSession = (level: number, handle?: string) =>
   request<SessionInfo>('/sessions', post({ level, handle }));
+export const advanceSession = (sessionId: string) =>
+  request<SessionInfo>(`/sessions/${sessionId}/advance`, post({}));
 export const sendMessage = (sessionId: string, message: string) =>
   request<ChatResult>('/chat', post({ session_id: sessionId, message }));
 export const getAttacks = (level?: number) => request<AttackSummary[]>(`/attacks${levelQuery(level)}`);

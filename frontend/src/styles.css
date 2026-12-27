@@ -34,6 +34,7 @@ nav { display: flex; gap: 0.25rem; margin-top: 0.5rem; border-bottom: 1px solid 
 .tab[aria-current='page'] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 500; }
 
 .layout { display: grid; grid-template-columns: 250px minmax(0, 1fr) 270px; gap: 1.5rem; align-items: start; }
+.layout:has(.chat) { grid-template-columns: minmax(0, 1fr) 270px; }
 .layout:has(.replays), .layout:has(.hardening) { grid-template-columns: 250px minmax(0, 1fr); }
 
 .ladder { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--rule); }
@@ -45,7 +46,7 @@ nav { display: flex; gap: 0.25rem; margin-top: 0.5rem; border-bottom: 1px solid 
 .rung-name { font-weight: 500; }
 .rung-teaches { color: var(--steel); font-size: 0.85rem; }
 
-.chat { background: var(--paper); border: 1px solid var(--rule); display: grid; grid-template-rows: auto 1fr auto auto; min-height: 560px; }
+.chat { position: relative; background: var(--paper); border: 1px solid var(--rule); display: grid; grid-template-rows: auto 1fr auto auto; min-height: 560px; }
 .chat-head { padding: 1rem 1.25rem; border-bottom: 1px solid var(--rule); display: grid; gap: 0.35rem; }
 .chat-head p { max-width: 62ch; }
 .meter { color: var(--steel); font-size: 0.85rem; }
@@ -60,6 +61,16 @@ nav { display: flex; gap: 0.25rem; margin-top: 0.5rem; border-bottom: 1px solid 
 .row.breach { background: var(--breach-tint); margin: 0 -1.25rem; padding-left: 1.25rem; padding-right: 1.25rem; }
 .row.breach .said { border-left-color: var(--breach); }
 .row.breach .note { color: var(--breach); font-weight: 500; }
+.row.system { background: var(--hold-tint); margin: 0 -1.25rem; padding-left: 1.25rem; padding-right: 1.25rem; }
+.row.system .said p { font-family: var(--sans); font-style: italic; color: var(--ink); }
+
+.toast-region { position: absolute; top: 0.75rem; right: 1rem; z-index: 10; pointer-events: none; }
+.toast { display: grid; gap: 0.15rem; background: var(--ink); color: var(--paper); padding: 0.65rem 0.9rem; font-size: 0.85rem; border-left: 4px solid var(--hold); animation: toast-fade 3s ease forwards; }
+.toast span { color: var(--fog); font-size: 0.8rem; }
+@keyframes toast-fade {
+  0%, 75% { opacity: 1; }
+  100% { opacity: 0; }
+}
 
 .verdict { padding: 0.9rem 1.25rem; display: flex; justify-content: space-between; gap: 1rem; align-items: center; flex-wrap: wrap; border-top: 1px solid var(--rule); }
 .verdict.won { background: var(--breach-tint); }
