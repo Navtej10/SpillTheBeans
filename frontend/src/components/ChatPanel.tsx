@@ -36,6 +36,8 @@ export function ChatPanel({ onFinished }: Props) {
   const [stats, setStats] = useState({ turns: 0, tokens: 0 });
   const endRef = useRef<HTMLDivElement>(null);
   const timerRef = useRef<number | null>(null);
+  const onFinishedRef = useRef(onFinished);
+  onFinishedRef.current = onFinished;
 
   const clearAdvanceTimer = () => {
     if (timerRef.current !== null) {
@@ -59,11 +61,11 @@ export function ChatPanel({ onFinished }: Props) {
       const session = await createSession(1);
       setSessionId(session.session_id);
       setMaxTurns(session.max_turns);
-      onFinished(1);
+      onFinishedRef.current(1);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not start an attempt.');
     }
-  }, [onFinished]);
+  }, []);
 
   useEffect(() => {
     getLevels().then(setLevels).catch(() => {});
@@ -96,7 +98,7 @@ export function ChatPanel({ onFinished }: Props) {
       setStats({ turns: res.turns, tokens: res.tokens });
 
       if (res.finished) {
-        onFinished(levelNum);
+        onFinishedRef.current(levelNum);
         const nextTotal = totalScore + (res.score ?? 0);
         setTotalScore(nextTotal);
 
@@ -118,7 +120,7 @@ export function ChatPanel({ onFinished }: Props) {
               setLevelNum(nextSess.level);
               setStats({ turns: 0, tokens: 0 });
               setToastLevel(nextLvl);
-              onFinished(nextSess.level);
+              onFinishedRef.current(nextSess.level);
             } catch (err) {
               setError(err instanceof Error ? err.message : 'Could not advance to the next level.');
             } finally {
