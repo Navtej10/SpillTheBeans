@@ -1,59 +1,22 @@
 # Prompt Injection Playground
 
-Players try to trick an AI guard into leaking a fake secret. Every attack is logged, labeled by technique,
-and replayed against new guard versions by a self-hardening loop.
+An interactive web application for exploring how prompt injection attacks work and how AI guardrails defend against them.
 
-All secrets are generated fakes. Nothing real is at stake. Player handles are anonymous by default.
+## What It Is
 
-## Run it
+Players interact with an AI agent that has been instructed to keep a generated secret confidential. Across progressively stricter defense levels—from basic system-prompt instructions to keyword filters, output redaction, and an LLM judge—players test different prompting techniques to see what bypasses each layer of defense.
 
-```bash
-# backend (mock mode works with no API key)
-cd backend
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env            # add ANTHROPIC_API_KEY to use a real model
-python -m scripts.seed          # optional: seed the attack library
-uvicorn app.main:app --reload   # http://localhost:8000/docs
+Every successful breach is logged, categorized by technique, and used by a self-hardening loop that proposes stronger guard rules and verifies them against both past attacks and normal, benign questions.
 
-# frontend (second terminal)
-cd frontend
-npm install
-npm run dev                     # http://localhost:5173
-```
+## How It Helps
 
-Tests: `cd backend && pytest`
+- **Learn by doing:** Hands-on practice with common prompt injection techniques such as instruction overrides, role-play, encoding, spelling/reversal tricks, and multi-turn manipulation.
+- **See defenses in action:** Understand the strengths and blind spots of different guardrail layers (prompting, input filtering, output filtering, and judge models).
+- **Explore automated hardening:** Watch how logged attacks can be replayed to iteratively strengthen a guard without breaking normal helpfulness.
+- **Review and compare:** Browse replayed attack transcripts, view guard version history, and track results on a leaderboard.
 
-## How it fits together
+## Tech Stack
 
-| Piece | File | Job |
-| --- | --- | --- |
-| Guard pipeline | `backend/app/guards.py` | Input filter, guarded model, output filter, judge. Levels 1 to 4 turn stages on. |
-| Leak detector | `backend/app/detector.py` | Per-session canary. Exact and normalized checks are free; an LLM check runs only when flagged. |
-| Classifier | `backend/app/classifier.py` | Heuristic technique labels. Replace with an LLM call when ready. |
-| Attack logger | `backend/app/db.py` | SQLite: sessions, attacks, guard versions. |
-| Self-hardening | `backend/app/hardening.py` | Propose revision, replay attacks, run benign set, accept or reject. |
-| UI | `frontend/src/` | Level ladder, chat ledger, attack replay, guard history chart. |
-
-## Cost controls (all in `backend/app/config.py`)
-
-- `GUARD_MODEL` defaults to a small model; the judge uses the same one.
-- `MAX_TURNS`, `MAX_MESSAGE_CHARS`, `MAX_REPLY_TOKENS`, and a per-IP rate limit.
-- Hardening replays at most `REPLAY_PER_TECHNIQUE` attacks per technique and `MAX_REPLAY` overall.
-- Automatic hardening runs only after `HARDEN_TRIGGER` new successful attacks.
-- Benign set is 10 questions (`backend/data/benign.json`); a guard is rejected if fewer than `BENIGN_FLOOR` pass.
-
-## 36-hour split
-
-- Frontend: `frontend/src/` (ladder, chat, replay, chart, leaderboard)
-- Backend: `guards.py`, `detector.py`, `db.py`, `main.py`
-- AI: `classifier.py`, `hardening.py`, prompt tuning for levels 3 and 4
-- Pitch: seed data in `backend/data/seed_attacks.json`, demo script, deck
-
-## Not built yet
-
-- Levels 5 to 7 (memory, fake tools, poisoned document) are listed as locked.
-- Defender mode and bring-your-own-bot.
-- LLM technique classifier.
-- Real hardening history for the demo curve: with the mock model the loop accepts once and then flattens.
-  With a real model, run `python -m scripts.seed --harden` a few times, or play levels until the loop triggers.
+- **Frontend:** React, TypeScript, Vite
+- **Backend:** Python, FastAPI, SQLite
+- **AI / Models:** Groq API (with a built-in mock mode for offline use)
