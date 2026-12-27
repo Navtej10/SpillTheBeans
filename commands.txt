@@ -1,0 +1,10 @@
+# backend (mock mode works with no API key)
+cd backend
+venv\scripts\activate
+python -m scripts.seed          
+uvicorn app.main:app --reload   
+
+
+# frontend (second terminal)
+cd frontend
+npm run dev                     
