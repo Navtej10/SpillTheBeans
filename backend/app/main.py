@@ -18,7 +18,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Prompt Injection Playground", lifespan=lifespan)
+app = FastAPI(title="SpillTheBeans", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_methods=["*"], allow_headers=["*"]
 )

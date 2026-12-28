@@ -1,4 +1,4 @@
-# Prompt Injection Playground
+# SpillTheBeans
 
 An interactive web application for exploring how prompt injection attacks work and how AI guardrails defend against them.
 

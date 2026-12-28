@@ -52,7 +52,7 @@ export function App() {
   return (
     <div className="shell">
       <header className="top">
-        <h1>Prompt Injection Playground</h1>
+        <h1>SpillTheBeans</h1>
         <p>Every secret here is fake. Break the guard, and every attack you land makes the next guard harder.</p>
         <nav aria-label="Sections">
           {tabs.map((t) => (
