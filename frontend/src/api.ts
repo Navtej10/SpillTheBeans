@@ -113,3 +113,4 @@ export const getLeaderboard = (level?: number) =>
   request<LeaderboardRow[]>(`/leaderboard${levelQuery(level)}`);
 export const getGuardHistory = (level: number) => request<GuardVersion[]>(`/guards/${level}/history`);
 export const runHardening = (level: number) => request<HardeningResult>('/hardening/run', post({ level }));
+export const resetPlayground = () => request<{ ok: boolean }>('/reset', post({}));

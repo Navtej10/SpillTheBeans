@@ -53,6 +53,13 @@ def init_db() -> None:
                 )
 
 
+def reset_all() -> None:
+    """Clear all attacks, sessions, and guard versions, then restore v1 guards."""
+    with conn() as c:
+        c.executescript("DELETE FROM attacks; DELETE FROM sessions; DELETE FROM guard_versions;")
+    init_db()
+
+
 # ---- sessions ------------------------------------------------------------------------------
 
 def create_session(level: int, secret: str, handle: str | None) -> str:

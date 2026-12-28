@@ -190,3 +190,9 @@ def run_hardening(body: HardenRequest):
     if not levels.is_live(body.level):
         raise HTTPException(400, "This level is not open yet.")
     return hardening.run_hardening(body.level)
+
+
+@app.post("/api/reset")
+def reset_playground():
+    db.reset_all()
+    return {"ok": True}

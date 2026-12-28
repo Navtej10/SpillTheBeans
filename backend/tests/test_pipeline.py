@@ -56,3 +56,10 @@ def test_levels_and_hardening(monkeypatch):
 
         history = client.get("/api/guards/1/history").json()
         assert [h["version"] for h in history] == [1, 2]
+
+        # Reset clears attacks, leaderboard/sessions, and restores v1 guards
+        assert client.post("/api/reset").json() == {"ok": True}
+        assert client.get("/api/attacks").json() == []
+        assert client.get("/api/leaderboard").json() == []
+        assert [h["version"] for h in client.get("/api/guards/1/history").json()] == [1]
+        assert db.get_session(sid) is None
