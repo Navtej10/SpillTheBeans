@@ -183,7 +183,7 @@ export function ChatPanel({ onFinished }: Props) {
             </div>
           )
         )}
-        {busy && <p className="empty">Agent is replying…</p>}
+        {busy && <p className="empty replying">Agent is replying…</p>}
         <div ref={endRef} />
       </div>
 

@@ -5,6 +5,7 @@ import { HardeningChart } from './components/HardeningChart';
 import { LevelLadder } from './components/LevelLadder';
 import { Leaderboard } from './components/Leaderboard';
 import { ReplayViewer } from './components/ReplayViewer';
+import { Welcome } from './components/Welcome';
 
 type View = 'play' | 'replays' | 'guard';
 
@@ -21,6 +22,7 @@ export function App() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [resetKey, setResetKey] = useState(0);
   const [resetting, setResetting] = useState(false);
+  const [welcomed, setWelcomed] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -52,8 +54,6 @@ export function App() {
   return (
     <div className="shell">
       <header className="top">
-        <h1>SpillTheBeans</h1>
-        <p>Every secret here is fake. Break the guard, and every attack you land makes the next guard harder.</p>
         <nav aria-label="Sections">
           {tabs.map((t) => (
             <button
@@ -91,7 +91,8 @@ export function App() {
             </aside>
           )}
           <div className="stage">
-            {view === 'play' && (
+            {view === 'play' && !welcomed && <Welcome onStart={() => setWelcomed(true)} />}
+            {view === 'play' && welcomed && (
               <ChatPanel
                 key={resetKey}
                 onFinished={(lvl) => {
@@ -103,7 +104,7 @@ export function App() {
             {view === 'replays' && <ReplayViewer level={level.id} refreshKey={refreshKey} />}
             {view === 'guard' && <HardeningChart level={level.id} refreshKey={refreshKey} />}
           </div>
-          {view === 'play' && <Leaderboard level={level.id} refreshKey={refreshKey} />}
+          {view === 'play' && welcomed && <Leaderboard level={level.id} refreshKey={refreshKey} />}
         </main>
       )}
     </div>
